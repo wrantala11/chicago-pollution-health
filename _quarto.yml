@@ -1,0 +1,14 @@
+project:
+  type: website
+  output-dir: docs
+
+website:
+  title: "Pollution, Demographics, and Health in Chicago"
+  navbar:
+    left:
+      - index.qmd
+
+format:
+  html:
+    theme: cosmo
+    toc: true

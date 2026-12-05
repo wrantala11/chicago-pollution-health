@@ -7,8 +7,12 @@ website:
   navbar:
     left:
       - index.qmd
+      - analysis.qmd
 
 format:
   html:
     theme: cosmo
     toc: true
+
+execute:
+  freeze: auto

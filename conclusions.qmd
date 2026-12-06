@@ -12,8 +12,6 @@ format:
 ---
 ## Key findings
 
-*Replace these with your final results once the analysis is settled.*
-
 - **Asthma:** The share of Black residents is the strongest predictor of tract-level asthma prevalence, followed by income (lower income goes with higher asthma) and the share of Asian residents (negative).
 - **Heart disease:** Associated with % Black (positive) and income (negative), but the models explain less of the variation than for asthma.
 - **Diesel PM exposure:** Highest in the urban core and near the airports, so it correlates with rent and % Asian largely because of downtown geography. Adding distance to the Loop changes how these coefficients look (see the Analysis page).

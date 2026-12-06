@@ -210,4 +210,7 @@ bivariate_map(
 )
 ```
 
-*Add your interpretation here: where the dark navy (high-high) and magenta (low income, high diesel) tracts cluster, and what that suggests.*
+High diesel exposure and high income convene around downtown and the near north side, where buildings are densest and some of the highest traffic volumes exist, and since it's the downtown and wealthier near-north neighborhoods, it makes sense that median income is also higher. 
+In the southeast, we find lower median income but high diesel, i.e., there is high diesel pollution exposure (due to industry and freight corridors), and lower incomes. 
+The teal north and northwest edges of the city are wealthier, less dense residential areas with limited freight or industrial uses.
+There are two spikes of Diesel PM NW and SW of the city adjacent to O'Hare and Midway Airports -- which makes sense due to the high freight and vehicle activity around the airports.

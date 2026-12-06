@@ -4,4 +4,6 @@ title: "Pollution, Demographics, and Health in Chicago"
 
 ## Project overview
 
-This site is under construction.
+In this project, we investigate correlations between air quality, demographics, and health outcomes in Chicago.
+We gather data from the CDC, Census, Chicago open data portal, and AQI to map and regress.
+Flip through our interactive maps to explore the data, and explore our analysis section to see which variables correlate across the city.

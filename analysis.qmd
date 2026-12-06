@@ -183,7 +183,7 @@ for y in targets:
         print(m.summary().tables[1])
 ```
 
-Adding distance to the loop as a control improved our model! (ADD MORE ANALYSIS EXPLANATION)
+Adding distance to the Loop as a control improved our model! Since income and rent are highest closer to downtown, creating a variable helps discern effects.
 
 Next, we map what demographics don't explain about asthma.
 

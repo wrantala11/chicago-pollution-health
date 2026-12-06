@@ -190,7 +190,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="key-findings" class="level2">
 <h2 class="anchored" data-anchor-id="key-findings">Key findings</h2>
-<p><em>Replace these with your final results once the analysis is settled.</em></p>
 <ul>
 <li><strong>Asthma:</strong> The share of Black residents is the strongest predictor of tract-level asthma prevalence, followed by income (lower income goes with higher asthma) and the share of Asian residents (negative).</li>
 <li><strong>Heart disease:</strong> Associated with % Black (positive) and income (negative), but the models explain less of the variation than for asthma.</li>
@@ -689,28 +688,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">## Key findings</span></span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>*Replace these with your final results once the analysis is settled.*</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Asthma:** The share of Black residents is the strongest predictor of tract-level asthma prevalence, followed by income (lower income goes with higher asthma) and the share of Asian residents (negative).</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Heart disease:** Associated with % Black (positive) and income (negative), but the models explain less of the variation than for asthma.</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Diesel PM exposure:** Highest in the urban core and near the airports, so it correlates with rent and % Asian largely because of downtown geography. Adding distance to the Loop changes how these coefficients look (see the Analysis page).</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Residuals:** Some tracts near industrial sites, airports, and a west-side freight corridor have much higher asthma than demographics predict.</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Asthma:** The share of Black residents is the strongest predictor of tract-level asthma prevalence, followed by income (lower income goes with higher asthma) and the share of Asian residents (negative).</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Heart disease:** Associated with % Black (positive) and income (negative), but the models explain less of the variation than for asthma.</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Diesel PM exposure:** Highest in the urban core and near the airports, so it correlates with rent and % Asian largely because of downtown geography. Adding distance to the Loop changes how these coefficients look (see the Analysis page).</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Residuals:** Some tracts near industrial sites, airports, and a west-side freight corridor have much higher asthma than demographics predict.</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="fu">## Limitations</span></span>
 <span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="fu">## Limitations</span></span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Modeled health estimates.** The asthma and heart disease figures come from CDC PLACES, which are model-based estimates that partly use demographic inputs. This likely inflates how well demographics seem to explain them.</span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Sparse air quality sensors.** PM2.5 and NO₂ are only available for tracts with a sensor within 500 meters, so those models cover fewer tracts and may not represent the whole city. Readings are a short snapshot, not long-term exposure.</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Raw data size.** The Chicago Data Portal returns a limited number of rows by default; check the row count on the Data page and note whether the full sensor dataset was used.</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Tract-level data.** Results describe neighborhoods, not individuals (ecological fallacy).</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Association, not causation.** Pollution, race, and income overlap heavily in Chicago because of its history of segregation and industrial siting, so separating their effects is difficult.</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**ACS uncertainty.** Tract-level income and rent estimates have margins of error, which we did not model.</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Modeled health estimates.** The asthma and heart disease figures come from CDC PLACES, which are model-based estimates that partly use demographic inputs. This likely inflates how well demographics seem to explain them.</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Sparse air quality sensors.** PM2.5 and NO₂ are only available for tracts with a sensor within 500 meters, so those models cover fewer tracts and may not represent the whole city. Readings are a short snapshot, not long-term exposure.</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Raw data size.** The Chicago Data Portal returns a limited number of rows by default; check the row count on the Data page and note whether the full sensor dataset was used.</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Tract-level data.** Results describe neighborhoods, not individuals (ecological fallacy).</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Association, not causation.** Pollution, race, and income overlap heavily in Chicago because of its history of segregation and industrial siting, so separating their effects is difficult.</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**ACS uncertainty.** Tract-level income and rent estimates have margins of error, which we did not model.</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="fu">## Future work</span></span>
 <span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="fu">## Future work</span></span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Add historic redlining (HOLC) maps and test whether they explain current pollution and asthma patterns.</span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Add controls for age, poverty, and insurance coverage, especially for heart disease.</span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Fit a spatial regression model to account for neighboring tracts resembling each other.</span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use distance to expressways, rail yards, and industrial land as a pollution measure that covers every tract.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Add historic redlining (HOLC) maps and test whether they explain current pollution and asthma patterns.</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Add controls for age, poverty, and insurance coverage, especially for heart disease.</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Fit a spatial regression model to account for neighboring tracts resembling each other.</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use distance to expressways, rail yards, and industrial land as a pollution measure that covers every tract.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 

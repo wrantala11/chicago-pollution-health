@@ -1,0 +1,31 @@
+# Pollution, Demographics, and Health in Chicago
+
+**Website:** https://wrantala11.github.io/chicago-pollution-health/
+
+Authors: Wil Rantala and Vivian Whoriskey
+
+## Summary
+We combined census-tract data on air pollution, demographics, and health outcomes
+for Chicago to ask which neighborhood characteristics go with higher pollution
+exposure, asthma, and heart disease. We found that race is a strong predictor for health outcomes in Chicago, leading us to believe that CDC places must use racial demographics as a predictor in their models. Income and rent are positively correlated with diesel PM, and hear disease is more common further from downtown. There are several intriguing correlations on display in our coefficient charts.
+
+## Data sources
+- CDC/ATSDR Environmental Justice Index (EJI), 2024, Illinois: `data/EJI_2024_Illinois.csv`
+- Census tract boundaries (2024) via `pygris`
+- City of Chicago boundary and air quality sensor data, Chicago Data Portal
+- American Community Survey 5-year (2023): median household income (B19013) and median gross rent (B25064), via the Census API
+
+## Repository structure
+- `index.qmd`, `data.qmd`, `analysis.qmd`, `maps.qmd`, `conclusions.qmd`: source for the website
+- `docs/`: the rendered site served by GitHub Pages
+- `data/`: raw and processed datasets (the analysis table is `chicago_tracts_analysis.csv`)
+- `notebooks/`: the original Jupyter notebook
+- `images/`: saved figures
+- `environment.yml`: Python environment
+
+## Reproducing the analysis
+1. `conda env create -f environment.yml` and activate it
+2. `quarto render data.qmd` (builds the analysis dataset)
+3. `quarto render` (builds the full site)
+
+A Census API key is only needed if `data/acs_income_rent.csv` is missing.

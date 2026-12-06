@@ -1,0 +1,360 @@
+---
+title: "Data Collection and Cleaning"
+jupyter: python3
+execute:
+  warning: false
+  message: false
+format:
+  html:
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+---
+
+This page documents how the analysis dataset was built. We combined five sources into a single table with one row per census tract in Chicago, then saved it to `data/` so the other pages can load it without re-downloading anything.
+
+| Source | What we used | How we got it |
+|---|---|---|
+| CDC/ATSDR Environmental Justice Index (EJI), 2024 | Diesel particulate matter, proximity to polluting sites, asthma and heart disease prevalence, race/ethnicity shares | Downloaded CSV (Illinois) |
+| Census tract boundaries (2024) | Tract polygons for Cook County | `pygris` |
+| City of Chicago boundary | Used to keep only tracts inside the city | Chicago Data Portal |
+| Chicago air quality sensors | PM2.5 and NO₂ readings at sensor locations | Chicago Data Portal |
+| American Community Survey (ACS) 5-year, 2023 | Median household income (B19013), median gross rent (B25064) | Census API |
+
+```{python}
+#| output: false
+from matplotlib import pyplot as plt
+import pandas as pd
+import geopandas as gpd
+import numpy as np
+from matplotlib import pyplot as plt
+
+import altair as alt
+pd.set_option('display.width', 1000)
+import pygris
+import holoviews as hv
+import hvplot.pandas
+from pathlib import Path
+import requests
+
+hv.extension('bokeh')
+```
+
+## Helper for loading web data once
+
+The Chicago Data Portal occasionally refuses automated requests, so we downloaded its two datasets once and saved them in `data/`. This helper reads the local copy when it exists and only goes to the web if it doesn't.
+
+```{python}
+#| output: false
+def read_cached(url, path):
+    """Load from the local copy if it exists; otherwise download once and save it."""
+    path = Path(path)
+    if path.exists():
+        return gpd.read_file(path)
+    gdf = gpd.read_file(url)
+    path.parent.mkdir(exist_ok=True)
+    gdf.to_file(path, driver="GPKG")
+    return gdf
+```
+
+## 1. Environmental Justice Index (EJI)
+
+The EJI is a tract-level dataset covering every census tract in Illinois. We kept only the columns relevant to air pollution, health outcomes, and demographics, and gave them readable names.
+
+```{python}
+#import EJI data from data folder
+EJI = pd.read_csv("./data/EJI_2024_Illinois.csv")
+EJI.head(2)
+```
+
+```{python}
+#| output: false
+#edit down to relevant columns
+relevant_columns = [
+    'E_OZONE', 'E_PM', 'E_DSLPM', 'E_TOTCR', 'E_NPL', 'E_TRI', 
+    'E_TSD', 'E_RMP', 'E_COAL', 'E_LEAD', 'E_ASTHMA', 'E_CANCER', 
+    'E_CHD', 'E_AFAM', 'E_AIAN', 'E_ASIAN', 'E_HISP', 'E_NHPI',  
+    'GEOID', 'COUNTY',
+]
+
+EJI = EJI[relevant_columns]
+EJI.head(3)
+```
+
+```{python}
+#| output: false
+#rename columns
+EJI.rename(columns={'E_OZONE': 'annual_mean_days_above_ozone_over_3-years', 
+                        'E_PM': 'annual_mean_days_above_PM2.5_over_3-years', 
+                        'E_DSLPM': 'Ambient_diesel_PM', 
+                        'E_TOTCR': 'likelihood_developing_cancer_air_toxics_lifetime', 
+                        'E_NPL': 'proportion_area_within_1-mi_of_EPA_NPL', 
+                        'E_TRI': 'proportion_area_within_1-mi_of_EPA_TRI', 
+                        'E_TSD': 'proportion_area_within_1-mi_of_EPA_TSD', 
+                        'E_RMP': 'proportion_area_within_1-mi_of_EPA_RMP', 
+                        'E_COAL': 'proportion_area_within_1-mi_of_coal_mine', 
+                        'E_LEAD': 'proportion_area_within_1-mi_of_lead_mine', 
+                        'E_ASTHMA': 'Percentage_individuals_with_asthma', 
+                        'E_CANCER': 'Percentage_individuals_with_cancer', 
+                        'E_CHD': 'Percentage_individuals_with_heart_disease', 
+                        'E_AFAM': 'Percentage_Black', 
+                        'E_AIAN': 'Percentage_American_Indian_Alaska_Native', 
+                        'E_ASIAN': 'Percentage_Asian', 
+                        'E_HISP': 'Percentage_Hispanic_Latino', 
+                        'E_NHPI': 'Percentage_Native_Hawaiian_Pacific_Islander', 
+                   }, inplace=True)
+```
+
+```{python}
+#| output: false
+#edit down to Cook County
+variables = ["Cook County"]
+
+edited_EJI = EJI[EJI["COUNTY"].isin(variables)]
+
+edited_EJI
+```
+
+## 2. Census tract boundaries
+
+The EJI has no geometry, so we pulled tract polygons from the Census Bureau with `pygris` and joined them to the EJI data on the tract ID (`GEOID`). The EJI uses `-999` for missing values, which we converted to proper missing values.
+
+```{python}
+#| output: false
+#import census tract boundaries
+tracts = pygris.tracts(
+    state="17",
+    county="031",
+    year=2024,
+    cb=True,
+    cache=True
+)
+```
+
+```{python}
+#| output: false
+#edit down to relevant columns
+relevant_columns = [
+    'GEOID', 'geometry',
+]
+
+tracts = tracts[relevant_columns]
+```
+
+```{python}
+#| output: false
+#convert to strings
+tracts["GEOID"] = tracts["GEOID"].astype(str).str.zfill(11)
+edited_EJI["GEOID"] = edited_EJI["GEOID"].astype(str).str.zfill(11)
+
+#merge tracts and EJI data
+EJI_gdf = tracts.merge(
+    edited_EJI,
+    on="GEOID",
+    how="left",
+    validate="one_to_one",
+    indicator=True,
+)
+```
+
+```{python}
+#| output: false
+#replace null data
+EJI_gdf = EJI_gdf.replace(-999, np.nan)
+```
+
+```{python}
+#convert EJI to chicago coords
+EJI_gdf_proj = EJI_gdf.to_crs("EPSG:6454")
+
+print(f"EJI tracts statewide-Cook County: {len(EJI_gdf)}")
+```
+
+## 3. Chicago city boundary
+
+Cook County is bigger than Chicago, so we used the city's boundary to keep only tracts that touch the city. Everything is projected to EPSG:6454 (an Illinois State Plane system), which gives accurate distances in feet.
+
+```{python}
+#| output: false
+url = "https://data.cityofchicago.org/resource/qqq8-j68g.geojson"
+chicago = read_cached(url, "data/chicago_boundary.geojson")
+chicago_proj = chicago.to_crs("EPSG:6454")
+```
+
+```{python}
+#crop EJI data to city limits
+chicago_EJI = gpd.sjoin(
+    EJI_gdf_proj,
+    chicago_proj[["geometry"]],
+    how="inner",
+    predicate="intersects",
+).drop(columns=["index_right"])
+
+print(f"Tracts in Chicago: {len(chicago_EJI)}")
+```
+
+## 4. Air quality sensors
+
+The city publishes readings from air quality sensors. Sensors are points, but our analysis unit is the census tract, so we:
+
+1. Cropped the sensors to those inside the city.
+2. Matched each tract to the nearest sensor within 500 meters.
+3. Averaged the PM2.5 and NO₂ readings within each tract.
+
+Tracts with no sensor within 500 m end up with missing values, so sensor coverage is incomplete (see the coverage count below).
+
+```{python}
+url = "https://data.cityofchicago.org/resource/rtmx-vkjr.geojson"
+air_quality = read_cached(url, "data/air_quality_raw.geojson")
+print(f"Sensor readings in the raw file: {len(air_quality)}")
+```
+
+```{python}
+#| output: false
+#edit down to relevant columns
+relevant_columns = [
+    'pm2_5concmass24hourmean_value', 'no2conc24hourmean_value', 'geometry',
+]
+
+air_quality = air_quality[relevant_columns]
+```
+
+```{python}
+#| output: false
+#convert all to the same coords
+air_quality_3857 = air_quality.to_crs(epsg=3857)
+chicago_3857 = chicago.to_crs(epsg=3857)
+tracts_proj = tracts.to_crs(epsg=3857)
+```
+
+```{python}
+#| output: false
+#crop tracts to city limits
+chicago_tracts = gpd.sjoin(
+    tracts_proj,
+    chicago_3857[["geometry"]],
+    how="inner",
+    predicate="intersects",
+).drop(columns=["index_right"])
+```
+
+```{python}
+#| output: false
+#crop aq data to city limits
+air_quality_chicago = gpd.sjoin(
+    air_quality_3857,
+    chicago_3857[["geometry"]],
+    how="inner",
+    predicate="intersects",
+).drop(columns=["index_right"])
+```
+
+```{python}
+#| output: false
+# Join to the nearest tract within a maximum search radius (e.g., 500 meters)
+joined = gpd.sjoin_nearest(
+    air_quality_chicago,
+    chicago_tracts,
+    how="right",
+    max_distance=500,
+    distance_col="dist_to_tract",
+)
+```
+
+```{python}
+#| output: false
+joined['pm2_5concmass24hourmean_value'] = pd.to_numeric(joined['pm2_5concmass24hourmean_value'], errors='coerce')
+joined['no2conc24hourmean_value'] = pd.to_numeric(joined['no2conc24hourmean_value'], errors='coerce')
+mean_by_tract = joined.groupby("GEOID")[["pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]].mean()
+aq_tract_mean = chicago_tracts.merge(mean_by_tract, on="GEOID", how="left")
+```
+
+## 5. Income and rent from the American Community Survey
+
+The EJI doesn't include household income or rent, so we pulled median household income (table B19013) and median gross rent (table B25064) for Cook County tracts from the Census API. The result is saved as `data/acs_income_rent.csv`, so the site doesn't need an API key to rebuild. The Census Bureau marks suppressed values with large negative numbers, which we converted to missing.
+
+```{python}
+#| output: false
+CENSUS_KEY = ""   # only needed the first time, if data/acs_income_rent.csv doesn't exist yet
+acs_path = Path("data/acs_income_rent.csv")
+
+if acs_path.exists():
+    acs = pd.read_csv(acs_path, dtype={"GEOID": str})
+else:
+    params = [("get", "B19013_001E,B25064_001E"),
+              ("for", "tract:*"),
+              ("in", "state:17"),
+              ("in", "county:031")]
+    if CENSUS_KEY:
+        params.append(("key", CENSUS_KEY))
+    resp = requests.get("https://api.census.gov/data/2023/acs/acs5", params=params)
+    if resp.status_code != 200:
+        raise RuntimeError(f"Census API failed ({resp.status_code}): {resp.text[:200]}")
+    r = resp.json()
+
+    acs = pd.DataFrame(r[1:], columns=r[0])
+    acs["GEOID"] = acs["state"] + acs["county"] + acs["tract"]
+    acs = acs.rename(columns={"B19013_001E": "median_income", "B25064_001E": "median_rent"})
+    acs[["median_income", "median_rent"]] = (
+        acs[["median_income", "median_rent"]].apply(pd.to_numeric, errors="coerce")
+    )
+    # Census uses large negative sentinels (e.g. -666666666) for suppressed values
+    acs[["median_income", "median_rent"]] = acs[["median_income", "median_rent"]].where(
+        acs[["median_income", "median_rent"]] >= 0
+    )
+    acs = acs[["GEOID", "median_income", "median_rent"]]
+    acs.to_csv(acs_path, index=False)     # save so we never need the API again
+```
+
+## 6. Putting it together
+
+We joined the ACS data and the tract-level air quality averages onto the EJI table, rescaled income and rent so regression coefficients are easy to read (per \$10,000 and per \$100), and added one more variable: each tract's distance to the Loop (downtown), which we use later as a control.
+
+```{python}
+chicago_EJI["GEOID"] = chicago_EJI["GEOID"].astype(str).str.zfill(11)
+reg_gdf = chicago_EJI.merge(acs, on="GEOID", how="left")
+reg_gdf["median_income_10k"] = reg_gdf["median_income"] / 10_000   # coefficient = per $10k
+reg_gdf["median_rent_100"]   = reg_gdf["median_rent"] / 100        # coefficient = per $100
+
+# Tract-level sensor averages (PM2.5 and NO2)
+aq = aq_tract_mean[["GEOID", "pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]].rename(
+    columns={"pm2_5concmass24hourmean_value": "pm25_sensor",
+             "no2conc24hourmean_value": "no2_sensor"}
+)
+aq["GEOID"] = aq["GEOID"].astype(str).str.zfill(11)
+reg_gdf = reg_gdf.merge(aq, on="GEOID", how="left", validate="many_to_one")
+
+# Distance from each tract centroid to the Loop (EPSG:6454 units are feet)
+from shapely.geometry import Point
+loop = gpd.GeoSeries([Point(-87.6278, 41.8819)], crs=4326).to_crs(reg_gdf.crs).iloc[0]
+reg_gdf["miles_to_loop"] = reg_gdf.geometry.centroid.distance(loop) / 5280
+
+print(f"Chicago tracts in final dataset: {len(reg_gdf)}")
+print("\nTracts with data for each pollution measure:")
+print(reg_gdf[["Ambient_diesel_PM", "pm25_sensor", "no2_sensor"]].notna().sum())
+print("\nIncome and rent summary:")
+print(reg_gdf[["median_income", "median_rent"]].describe().round(0))
+```
+
+## 7. Saving the analysis dataset
+
+The other pages load these files, so the cleaning above only needs to run here.
+
+```{python}
+Path("data").mkdir(exist_ok=True)
+
+# Master tract-level table (with geometry), used by the Analysis and Maps pages
+out = reg_gdf.drop(columns=["_merge"], errors="ignore").reset_index(drop=True)
+out.to_file("data/chicago_tracts_analysis.gpkg", driver="GPKG")
+
+# Same table without geometry, easy to open in Excel
+out.drop(columns="geometry").to_csv("data/chicago_tracts_analysis.csv", index=False)
+
+# Sensor points inside the city, for the point map
+pts = air_quality_chicago.copy()
+for col in ["pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]:
+    pts[col] = pd.to_numeric(pts[col], errors="coerce")
+pts.reset_index(drop=True).to_file("data/air_quality_points.gpkg", driver="GPKG")
+
+print("Saved: chicago_tracts_analysis.gpkg / .csv and air_quality_points.gpkg")
+```

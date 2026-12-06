@@ -1,0 +1,36 @@
+---
+title: "Conclusions and Limitations"
+jupyter: python3
+execute:
+  warning: false
+  message: false
+format:
+  html:
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+---
+## Key findings
+
+*Replace these with your final results once the analysis is settled.*
+
+- **Asthma:** The share of Black residents is the strongest predictor of tract-level asthma prevalence, followed by income (lower income goes with higher asthma) and the share of Asian residents (negative).
+- **Heart disease:** Associated with % Black (positive) and income (negative), but the models explain less of the variation than for asthma.
+- **Diesel PM exposure:** Highest in the urban core and near the airports, so it correlates with rent and % Asian largely because of downtown geography. Adding distance to the Loop changes how these coefficients look (see the Analysis page).
+- **Residuals:** Some tracts near industrial sites, airports, and a west-side freight corridor have much higher asthma than demographics predict.
+
+## Limitations
+
+- **Modeled health estimates.** The asthma and heart disease figures come from CDC PLACES, which are model-based estimates that partly use demographic inputs. This likely inflates how well demographics seem to explain them.
+- **Sparse air quality sensors.** PM2.5 and NO₂ are only available for tracts with a sensor within 500 meters, so those models cover fewer tracts and may not represent the whole city. Readings are a short snapshot, not long-term exposure.
+- **Raw data size.** The Chicago Data Portal returns a limited number of rows by default; check the row count on the Data page and note whether the full sensor dataset was used.
+- **Tract-level data.** Results describe neighborhoods, not individuals (ecological fallacy).
+- **Association, not causation.** Pollution, race, and income overlap heavily in Chicago because of its history of segregation and industrial siting, so separating their effects is difficult.
+- **ACS uncertainty.** Tract-level income and rent estimates have margins of error, which we did not model.
+
+## Future work
+
+- Add historic redlining (HOLC) maps and test whether they explain current pollution and asthma patterns.
+- Add controls for age, poverty, and insurance coverage, especially for heart disease.
+- Fit a spatial regression model to account for neighboring tracts resembling each other.
+- Use distance to expressways, rail yards, and industrial land as a pollution measure that covers every tract.

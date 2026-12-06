@@ -1,0 +1,213 @@
+---
+title: "Interactive Maps"
+jupyter: python3
+execute:
+  warning: false
+  message: false
+format:
+  html:
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    page-layout: full
+---
+
+Use the dropdown on each map to switch between variables. Each variable has its own color scale, so compare patterns across the city and check the colorbar for the actual values.
+
+```{python}
+#| echo: false
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import holoviews as hv
+import hvplot.pandas
+from pathlib import Path
+
+hv.extension("bokeh")
+hv.output(widget_location="top")
+Path("images").mkdir(exist_ok=True)
+
+reg_gdf = gpd.read_file("data/chicago_tracts_analysis.gpkg")
+reg_gdf_3857 = reg_gdf.to_crs(epsg=3857)          # web-map projection for the basemap
+air_points = gpd.read_file("data/air_quality_points.gpkg")
+```
+
+## Environmental Justice Index variables
+
+Pollution sources, health outcomes, and demographics for every Chicago tract. Switch variables with the dropdown.
+
+```{python}
+melted_no_null = pd.melt(
+    reg_gdf_3857,
+    id_vars=['GEOID', 'geometry'],
+    value_vars=['Ambient_diesel_PM',
+                    'likelihood_developing_cancer_air_toxics_lifetime',
+                    'proportion_area_within_1-mi_of_EPA_NPL',
+                    'proportion_area_within_1-mi_of_EPA_TRI',
+                    'proportion_area_within_1-mi_of_EPA_TSD',
+                    'proportion_area_within_1-mi_of_EPA_RMP',
+                    'Percentage_individuals_with_asthma',
+                    'Percentage_individuals_with_cancer',
+                    'Percentage_individuals_with_heart_disease',
+                    'Percentage_Black',
+                    'Percentage_American_Indian_Alaska_Native',
+                    'Percentage_Asian',
+                    'Percentage_Hispanic_Latino',
+                    'Percentage_Native_Hawaiian_Pacific_Islander',
+               ],
+    var_name='Column',
+    value_name='Number'
+)
+
+melted_no_null = gpd.GeoDataFrame(
+    melted_no_null, 
+    geometry='geometry', 
+    crs=reg_gdf_3857.crs
+)
+
+plot = melted_no_null.hvplot(
+    tiles='EsriImagery',
+    c="Number",
+    groupby="Column",
+    alpha=0.7,
+    frame_width=700,
+    frame_height=700,
+    geo=True,
+    crs=3857,
+    cmap="viridis",
+    dynamic = False
+)
+
+plot.opts(framewise=True)
+plot
+```
+
+## Air quality sensors
+
+PM2.5 and NO₂ were measured at sensors, not in every neighborhood. Gaps are tracts with no sensor within 500 meters.
+
+```{python}
+melted_aq = pd.melt(
+    reg_gdf_3857,
+    id_vars=["GEOID", "geometry"],
+    value_vars=["pm25_sensor", "no2_sensor"],
+    var_name="Column",
+    value_name="Number",
+)
+melted_aq = gpd.GeoDataFrame(melted_aq, geometry="geometry", crs=reg_gdf_3857.crs)
+
+plot_aq = melted_aq.hvplot(
+    tiles="EsriImagery",
+    c="Number",
+    groupby="Column",
+    alpha=0.8,
+    frame_width=700,
+    frame_height=700,
+    geo=True,
+    crs=3857,
+    cmap="viridis",
+    dynamic=False,
+)
+plot_aq.opts(framewise=True)
+plot_aq
+```
+
+PM2.5 readings at the individual sensor locations, before averaging to tracts:
+
+```{python}
+air_points.hvplot(
+    tiles="EsriImagery",
+    c="pm2_5concmass24hourmean_value",
+    alpha=0.7,
+    frame_width=700,
+    frame_height=700,
+    geo=True,
+    crs=3857,
+    cmap="viridis",
+)
+```
+
+## Income and rent
+
+Median household income and median gross rent from the 2023 American Community Survey.
+
+```{python}
+melted_ses = pd.melt(
+    reg_gdf_3857,
+    id_vars=["GEOID", "geometry"],
+    value_vars=["median_income", "median_rent"],
+    var_name="Column",
+    value_name="Number",
+)
+
+melted_ses = gpd.GeoDataFrame(melted_ses, geometry="geometry", crs=reg_gdf_3857.crs)
+
+# map with dropdown to toggle income / rent
+plot_ses = melted_ses.hvplot(
+    tiles="EsriImagery",
+    c="Number",
+    groupby="Column",
+    alpha=0.7,
+    frame_width=700,
+    frame_height=700,
+    geo=True,
+    crs=3857,
+    cmap="viridis",
+    dynamic=False,
+)
+
+plot_ses.opts(framewise=True)
+plot_ses
+```
+
+## Where low income and high diesel exposure overlap
+
+Each tract is placed in the bottom, middle, or top third of Chicago tracts for each variable. "High" means the top third, not high in any absolute sense. Hatched tracts have missing data.
+
+```{python}
+def bivariate_map(gdf, xcol, ycol, xlabel, ylabel, title, outfile=None):
+    # 3x3 palette columns = x low→high, rows = y low→high
+    palette = {
+        (0, 0): "#e8e8e8", (1, 0): "#ace4e4", (2, 0): "#5ac8c8",
+        (0, 1): "#dfb0d6", (1, 1): "#a5add3", (2, 1): "#5698b9",
+        (0, 2): "#be64ac", (1, 2): "#8c62aa", (2, 2): "#3b4994",
+    }
+
+    g = gdf[[xcol, ycol, "geometry"]].dropna().copy()
+    g["xc"] = pd.qcut(g[xcol], 3, labels=False, duplicates="drop")
+    g["yc"] = pd.qcut(g[ycol], 3, labels=False, duplicates="drop")
+    g["color"] = [palette[(x, y)] for x, y in zip(g["xc"], g["yc"])]
+
+    fig, ax = plt.subplots(figsize=(8, 10))
+    gdf.plot(ax=ax, facecolor="white", edgecolor="#bbbbbb", hatch="///", linewidth=0.2)   # missing data
+    g.plot(ax=ax, color=g["color"], edgecolor="white", linewidth=0.2)
+    ax.set_axis_off()
+    ax.set_title(title, fontsize=14)
+
+    # legend 3x3 grid of colors
+    lax = ax.inset_axes([0.02, 0.02, 0.2, 0.2])
+    grid = np.array([[mcolors_to_rgb for mcolors_to_rgb in
+                      [plt.matplotlib.colors.to_rgb(palette[(x, y)]) for x in range(3)]]
+                     for y in range(3)])
+    lax.imshow(grid, origin="lower")
+    lax.set_xticks([0, 2]); lax.set_xticklabels(["low", "high"], fontsize=8)
+    lax.set_yticks([0, 2]); lax.set_yticklabels(["low", "high"], fontsize=8)
+    lax.set_xlabel(xlabel, fontsize=9); lax.set_ylabel(ylabel, fontsize=9)
+    for s in lax.spines.values():
+        s.set_visible(False)
+
+    if outfile:
+        plt.savefig(outfile, dpi=200, bbox_inches="tight")
+    plt.show()
+
+bivariate_map(
+    reg_gdf,
+    xcol="median_income", ycol="Ambient_diesel_PM",
+    xlabel="Median income", ylabel="Diesel PM",
+    title="Where low income and high diesel exposure overlap",
+    outfile="images/bivariate_income_diesel.png",
+)
+```
+
+*Add your interpretation here: where the dark navy (high-high) and magenta (low income, high diesel) tracts cluster, and what that suggests.*

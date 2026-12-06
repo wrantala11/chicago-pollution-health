@@ -1,453 +1,49 @@
 ---
-title: "Analysis"
+title: "Analysis: What Goes With Pollution and Health?"
 jupyter: python3
+execute:
+  warning: false
+  message: false
+format:
+  html:
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
 ---
 
+This page asks two questions across Chicago's census tracts:
+
+1. Which demographic and socioeconomic factors go with **higher pollution exposure**?
+2. Which go with **higher asthma and heart disease rates**, and does pollution add anything once demographics are accounted for?
+
+We use ordinary least squares (OLS) regression with robust standard errors. All results are associations between neighborhoods, not statements about individuals or causes.
+
 ```{python}
-from matplotlib import pyplot as plt
+#| output: false
+import numpy as np
 import pandas as pd
 import geopandas as gpd
-import numpy as np
-from matplotlib import pyplot as plt
-
-import altair as alt
-pd.set_option('display.width', 1000)
-import pygris
-import holoviews as hv
-import hvplot.pandas
-```
-
-
-
-```{python}
-#import EJI data from data folder
-EJI = pd.read_csv("./data/EJI_2024_Illinois.csv")
-EJI.head(2)
-```
-
-```{python}
-#edit down to relevant columns
-relevant_columns = [
-    'E_OZONE', 'E_PM', 'E_DSLPM', 'E_TOTCR', 'E_NPL', 'E_TRI', 
-    'E_TSD', 'E_RMP', 'E_COAL', 'E_LEAD', 'E_ASTHMA', 'E_CANCER', 
-    'E_CHD', 'E_AFAM', 'E_AIAN', 'E_ASIAN', 'E_HISP', 'E_NHPI',  
-    'GEOID', 'COUNTY',
-]
-
-EJI = EJI[relevant_columns]
-EJI.head(3)
-```
-
-```{python}
-#rename columns
-EJI.rename(columns={'E_OZONE': 'annual_mean_days_above_ozone_over_3-years', 
-                        'E_PM': 'annual_mean_days_above_PM2.5_over_3-years', 
-                        'E_DSLPM': 'Ambient_diesel_PM', 
-                        'E_TOTCR': 'likelihood_developing_cancer_air_toxics_lifetime', 
-                        'E_NPL': 'proportion_area_within_1-mi_of_EPA_NPL', 
-                        'E_TRI': 'proportion_area_within_1-mi_of_EPA_TRI', 
-                        'E_TSD': 'proportion_area_within_1-mi_of_EPA_TSD', 
-                        'E_RMP': 'proportion_area_within_1-mi_of_EPA_RMP', 
-                        'E_COAL': 'proportion_area_within_1-mi_of_coal_mine', 
-                        'E_LEAD': 'proportion_area_within_1-mi_of_lead_mine', 
-                        'E_ASTHMA': 'Percentage_individuals_with_asthma', 
-                        'E_CANCER': 'Percentage_individuals_with_cancer', 
-                        'E_CHD': 'Percentage_individuals_with_heart_disease', 
-                        'E_AFAM': 'Percentage_Black', 
-                        'E_AIAN': 'Percentage_American_Indian_Alaska_Native', 
-                        'E_ASIAN': 'Percentage_Asian', 
-                        'E_HISP': 'Percentage_Hispanic_Latino', 
-                        'E_NHPI': 'Percentage_Native_Hawaiian_Pacific_Islander', 
-                   }, inplace=True)
-
-#test renaming
-EJI.head(2)
-```
-
-```{python}
-#edit down to Cook County
-variables = ["Cook County"]
-
-edited_EJI = EJI[EJI["COUNTY"].isin(variables)]
-
-edited_EJI.head(2) #test
-```
-
-```{python}
-len(edited_EJI)
-```
-
-```{python}
-#import census tract boundaries
-tracts = pygris.tracts(
-    state="17",
-    county="031",
-    year=2024,
-    cb=True,
-    cache=True
-)
-tracts.head(2)
-```
-
-```{python}
-#edit down to relevant columns
-relevant_columns = [
-    'GEOID', 'geometry',
-]
-
-tracts = tracts[relevant_columns]
-tracts.head(3)
-```
-
-```{python}
-#convert to strings
-tracts["GEOID"] = tracts["GEOID"].astype(str).str.zfill(11)
-edited_EJI["GEOID"] = edited_EJI["GEOID"].astype(str).str.zfill(11)
-
-#merge tracts and EJI data
-EJI_gdf = tracts.merge(
-    edited_EJI,
-    on="GEOID",
-    how="left",
-    validate="one_to_one",
-    indicator=True,
-)
-
-EJI_gdf.head(2)
-```
-
-```{python}
-#replace null data
-EJI_gdf = EJI_gdf.replace(-999, np.nan)
-```
-
-```{python}
-EJI_gdf.shape
-```
-
-```{python}
-#convert EJI to chicago coords
-EJI_gdf_proj = EJI_gdf.to_crs("EPSG:6454")
-```
-
-## Import Boundaries using API
-
-```{python}
-from pathlib import Path
-
-def read_cached(url, path):
-    """Load from the local copy if it exists; otherwise download once and save it."""
-    path = Path(path)
-    if path.exists():
-        return gpd.read_file(path)
-    gdf = gpd.read_file(url)
-    path.parent.mkdir(exist_ok=True)
-    gdf.to_file(path, driver="GPKG")
-    return gdf
-```
-
-```{python}
-import geopandas as gpd
-
-url = "https://data.cityofchicago.org/resource/qqq8-j68g.geojson"
-chicago = read_cached(url, "data/chicago_boundary.geojson")   # was: gpd.read_file(url)
-
-chicago.head()
-```
-
-```{python}
-#can probably get rid of chicago coords since I needed to reproject for basemap
-```
-
-```{python}
-#convert boundaries to chicago coords
-chicago_proj = chicago.to_crs("EPSG:6454")
-```
-
-## Crop EJI data to city limits
-
-```{python}
-#crop EJI data to city limits
-chicago_EJI = gpd.sjoin(
-    EJI_gdf_proj,
-    chicago_proj[["geometry"]],
-    how="inner",
-    predicate="intersects",
-).drop(columns=["index_right"])
-
-chicago_EJI.shape
-```
-
-## Map EJI data
-
-```{python}
-chicago_EJI_3857 = chicago_EJI.to_crs(epsg=3857)
-```
-
-```{python}
-#chloropleth to test data
-chicago_EJI_3857.hvplot(
-    tiles='EsriImagery',
-    c="Ambient_diesel_PM",
-    alpha=0.7,
-    frame_width=800,
-    frame_height=800,
-    geo=True,
-    crs=3857,
-    cmap="viridis",
-)
-```
-
-```{python}
-melted_no_null = pd.melt(
-    chicago_EJI_3857,
-    id_vars=['GEOID', 'geometry'],
-    value_vars=['Ambient_diesel_PM',
-                    'likelihood_developing_cancer_air_toxics_lifetime',
-                    'proportion_area_within_1-mi_of_EPA_NPL',
-                    'proportion_area_within_1-mi_of_EPA_TRI',
-                    'proportion_area_within_1-mi_of_EPA_TSD',
-                    'proportion_area_within_1-mi_of_EPA_RMP',
-                    'Percentage_individuals_with_asthma',
-                    'Percentage_individuals_with_cancer',
-                    'Percentage_individuals_with_heart_disease',
-                    'Percentage_Black',
-                    'Percentage_American_Indian_Alaska_Native',
-                    'Percentage_Asian',
-                    'Percentage_Hispanic_Latino',
-                    'Percentage_Native_Hawaiian_Pacific_Islander',
-               ],
-    var_name='Column',
-    value_name='Number'
-)
-
-melted_no_null = gpd.GeoDataFrame(
-    melted_no_null, 
-    geometry='geometry', 
-    crs=chicago_EJI_3857.crs
-)
-```
-
-```{python}
-#print(melted_df.groupby('Column')['Number'].agg(['min', 'mean', 'max', 'count']))
-```
-
-```{python}
-# map with dropdown to toggle
-
-plot = melted_no_null.hvplot(
-    tiles='EsriImagery',
-    c="Number",
-    groupby="Column",
-    alpha=0.7,
-    frame_width=800,
-    frame_height=800,
-    geo=True,
-    crs=3857,
-    cmap="viridis",
-    dynamic = False
-)
-
-plot.opts(framewise=True)
-plot
-```
-
-## Air Quality Data Read In
-
-```{python}
-url = "https://data.cityofchicago.org/resource/rtmx-vkjr.geojson"
-air_quality = read_cached(url, "data/air_quality_raw.geojson")   # was: gpd.read_file(url)
-
-air_quality.head(2)
-```
-
-```{python}
-print(air_quality.columns.tolist())
-```
-
-```{python}
-#edit down to relevant columns
-relevant_columns = [
-    'pm2_5concmass24hourmean_value', 'no2conc24hourmean_value', 'geometry',
-]
-
-air_quality = air_quality[relevant_columns]
-air_quality.shape
-```
-
-```{python}
-#convert all to the same coords
-air_quality_3857 = air_quality.to_crs(epsg=3857)
-chicago_3857 = chicago.to_crs(epsg=3857)
-tracts_proj = tracts.to_crs(epsg=3857)
-```
-
-```{python}
-#crop tracts to city limits
-chicago_tracts = gpd.sjoin(
-    tracts_proj,
-    chicago_3857[["geometry"]],
-    how="inner",
-    predicate="intersects",
-).drop(columns=["index_right"])
-
-chicago_tracts.head(5)
-```
-
-```{python}
-#crop aq data to city limits
-air_quality_chicago = gpd.sjoin(
-    air_quality_3857,
-    chicago_3857[["geometry"]],
-    how="inner",
-    predicate="intersects",
-).drop(columns=["index_right"])
-
-air_quality_chicago.shape
-```
-
-```{python}
-# Join to the nearest tract within a maximum search radius (e.g., 500 meters)
-joined = gpd.sjoin_nearest(
-    air_quality_chicago,
-    chicago_tracts,
-    how="right",
-    max_distance=500,
-    distance_col="dist_to_tract",
-)
-
-joined.head(10)
-```
-
-```{python}
-joined['pm2_5concmass24hourmean_value'] = pd.to_numeric(joined['pm2_5concmass24hourmean_value'], errors='coerce')
-```
-
-```{python}
-joined['no2conc24hourmean_value'] = pd.to_numeric(joined['no2conc24hourmean_value'], errors='coerce')
-```
-
-```{python}
-#tract_means = (
-#    joined.groupby("GEOID", as_index=False)[
-#        ["pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]
-#    ]
-#    .mean()
-#)
-```
-
-```{python}
-mean_by_tract = joined.groupby("GEOID")[["pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]].mean()
-```
-
-```{python}
-aq_tract_mean = chicago_tracts.merge(mean_by_tract, on="GEOID", how="left")
-aq_tract_mean.head(10)
-```
-
-```{python}
-#map of the air quality point data
-air_quality_chicago.hvplot(
-    tiles='EsriImagery',
-    c="pm2_5concmass24hourmean_value",
-    alpha=0.7,
-    frame_width=800,
-    frame_height=800,
-    geo=True,
-    crs=3857,
-    cmap="viridis",
-)
-```
-
-```{python}
-melted_aq_data = pd.melt(
-    aq_tract_mean,
-    id_vars=['GEOID', 'geometry'],
-    value_vars=['pm2_5concmass24hourmean_value', 
-                'no2conc24hourmean_value',
-               ],
-    var_name='Column',
-    value_name='Number'
-)
-
-melted_aq_gdf = gpd.GeoDataFrame(
-    melted_aq_data, 
-    geometry='geometry', 
-    crs=chicago_EJI_3857.crs
-)
-type(melted_aq_gdf)
-
-```
-
-```{python}
-#air quality map to nearest census tract (averaged) with both no2 and pm2.5
-melted_aq_gdf.hvplot(
-    tiles='EsriImagery',
-    c="Number",
-    groupby="Column",
-    alpha=0.8,
-    frame_width=800,
-    frame_height=800,
-    geo=True,
-    crs=3857,
-    cmap="viridis",
-)
-```
-
-Now, let's run some analyses with census data to see if there are any demographic or socioeconomic factors that correlate with pollution in Chicago
-
-```{python}
-import requests
-from pathlib import Path
-
-CENSUS_KEY = ""   # only needed the first time, if data/acs_income_rent.csv doesn't exist yet
-acs_path = Path("data/acs_income_rent.csv")
-
-if acs_path.exists():
-    acs = pd.read_csv(acs_path, dtype={"GEOID": str})
-else:
-    params = [("get", "B19013_001E,B25064_001E"),
-              ("for", "tract:*"),
-              ("in", "state:17"),
-              ("in", "county:031")]
-    if CENSUS_KEY:
-        params.append(("key", CENSUS_KEY))
-    resp = requests.get("https://api.census.gov/data/2023/acs/acs5", params=params)
-    if resp.status_code != 200:
-        raise RuntimeError(f"Census API failed ({resp.status_code}): {resp.text[:200]}")
-    r = resp.json()
-
-    acs = pd.DataFrame(r[1:], columns=r[0])
-    acs["GEOID"] = acs["state"] + acs["county"] + acs["tract"]
-    acs = acs.rename(columns={"B19013_001E": "median_income", "B25064_001E": "median_rent"})
-    acs[["median_income", "median_rent"]] = (
-        acs[["median_income", "median_rent"]].apply(pd.to_numeric, errors="coerce")
-    )
-    # Census uses large negative sentinels (e.g. -666666666) for suppressed values
-    acs[["median_income", "median_rent"]] = acs[["median_income", "median_rent"]].where(
-        acs[["median_income", "median_rent"]] >= 0
-    )
-    acs = acs[["GEOID", "median_income", "median_rent"]]
-    acs.to_csv(acs_path, index=False)     # save so we never need the API again
-
-chicago_EJI["GEOID"] = chicago_EJI["GEOID"].astype(str).str.zfill(11)
-reg_gdf = chicago_EJI.merge(acs, on="GEOID", how="left")
-reg_gdf["median_income_10k"] = reg_gdf["median_income"] / 10_000   # coefficient = per $10k
-reg_gdf["median_rent_100"]   = reg_gdf["median_rent"] / 100        # coefficient = per $100
-
-print(reg_gdf[["median_income", "median_rent"]].describe())
-```
-
-```{python}
-import statsmodels.formula.api as smf
-import seaborn as sns
 import matplotlib.pyplot as plt
+import seaborn as sns
+import statsmodels.formula.api as smf
+from pathlib import Path
+
+Path("images").mkdir(exist_ok=True)
+reg_gdf = gpd.read_file("data/chicago_tracts_analysis.gpkg")
 
 outcomes = ["Percentage_individuals_with_asthma",
             "Percentage_individuals_with_heart_disease"]
 predictors = ["Percentage_Black", "Percentage_Hispanic_Latino", "Percentage_Asian",
               "median_income_10k", "median_rent_100"]
+demog = predictors
+pollutants = ["Ambient_diesel_PM", "pm25_sensor", "no2_sensor"]
+```
 
+## 1. Demographics and health outcomes
+
+Race and ethnicity are measured as the percent of residents in each group (non-Hispanic white and other residents are the reference group). Income is in units of \$10,000 and rent in units of \$100, so each coefficient is the change in prevalence (percentage points) for a one-unit increase in that variable, holding the others constant.
+
+```{python}
 d = reg_gdf[outcomes + predictors].dropna()
 print(len(d), "tracts used out of", len(reg_gdf))
 
@@ -468,45 +64,9 @@ for y in outcomes:
 
 The percentage_individuals_with_asthma regression results show an R^2 of 0.87, meaning race, income, and rent explain 87% of the variation of the percentage of individuals with asthma in a census tract. Heart disease was less captured in the model, but percentage black and median income appear to be significantly correlated. 
 
-Now let's take a look at air pollution measures.
+## 2. Adding air pollution
 
-```{python}
-aq = aq_tract_mean[["GEOID", "pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]].rename(
-    columns={"pm2_5concmass24hourmean_value": "pm25_sensor",
-             "no2conc24hourmean_value": "no2_sensor"}
-)
-aq["GEOID"] = aq["GEOID"].astype(str).str.zfill(11)
-
-reg_gdf = (reg_gdf.drop(columns=["pm25_sensor", "no2_sensor"], errors="ignore")
-                  .merge(aq, on="GEOID", how="left", validate="many_to_one"))
-
-print("Tracts with data (out of", len(reg_gdf), "):")
-print(reg_gdf[["Ambient_diesel_PM", "pm25_sensor", "no2_sensor"]].notna().sum())
-```
-
-```{python}
-import statsmodels.formula.api as smf
-import seaborn as sns
-import matplotlib.pyplot as plt
-
-outcomes = ["Percentage_individuals_with_asthma",
-            "Percentage_individuals_with_heart_disease"]
-demog = ["Percentage_Black", "Percentage_Hispanic_Latino", "Percentage_Asian",
-         "median_income_10k", "median_rent_100"]
-pollutants = ["Ambient_diesel_PM", "pm25_sensor", "no2_sensor"]
-
-aq = aq_tract_mean[["GEOID", "pm2_5concmass24hourmean_value", "no2conc24hourmean_value"]].rename(
-    columns={"pm2_5concmass24hourmean_value": "pm25_sensor",
-             "no2conc24hourmean_value": "no2_sensor"}
-)
-aq["GEOID"] = aq["GEOID"].astype(str).str.zfill(11)
-
-reg_gdf = (reg_gdf.drop(columns=["pm25_sensor", "no2_sensor"], errors="ignore")
-                  .merge(aq, on="GEOID", how="left", validate="many_to_one"))
-
-print("Tracts with data (out of", len(reg_gdf), "):")
-print(reg_gdf[pollutants].notna().sum())
-```
+Diesel particulate matter (from the EJI) covers nearly every tract. The PM2.5 and NO₂ sensor averages only cover tracts with a sensor within 500 meters, so models using them have fewer tracts (see `n` in each header below).
 
 ```{python}
 specs = {
@@ -526,6 +86,10 @@ for y in outcomes:
 
 The most powerful predictors are demographics when it comes to % of individuals with asthma or heart disease. It looks like Diesel Particulate Matter also has some correlation, but it's less statistically sound than the demographic data altogether.
 
+## 3. What goes with pollution itself?
+
+Here pollution is the outcome: which demographics are associated with higher exposure?
+
 ```{python}
 for y in pollutants:
     dd = reg_gdf[[y] + demog].dropna()
@@ -543,16 +107,11 @@ plt.show()
 
 Ambient diesel particulate matter has significant coefficients against demographic factors, but isn't strongly correlated with PM25 or no2 sensor data. Diesel PM is also stronger since it is measured in more census tracts (860 of 862) whereas the PM25 and no2 sensors are only in 659 and 656 respectively. 
 
-Let's do a coefficient plot (I was lazy and straight up fully vibe coded this... don't judge me)
+## 4. Comparing effects on one scale
+
+The predictors have different units, so we standardized every variable (mean 0, standard deviation 1) and plotted the coefficients with 95% confidence intervals. Dark dots are statistically distinguishable from zero; grey dots are not.
 
 ```{python}
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import statsmodels.formula.api as smf
-
-demog = ["Percentage_Black", "Percentage_Hispanic_Latino", "Percentage_Asian",
-         "median_income_10k", "median_rent_100"]
 order = demog + ["Ambient_diesel_PM"]
 
 nice = {
@@ -570,7 +129,7 @@ panels = {
     "Heart disease prevalence": ("Percentage_individuals_with_heart_disease", demog + ["Ambient_diesel_PM"]),
 }
 
-fig, axes = plt.subplots(1, 3, figsize=(15, 5), sharey=True)
+fig, axes = plt.subplots(1, 3, figsize=(11, 4.8), sharey=True)
 ypos = {name: i for i, name in enumerate(order[::-1])}   # first predictor on top
 
 for ax, (title, (y, preds)) in zip(axes, panels.items()):
@@ -587,15 +146,15 @@ for ax, (title, (y, preds)) in zip(axes, panels.items()):
                     color=color, ecolor=color, capsize=3, markersize=7)
 
     ax.axvline(0, color="k", lw=0.8)
-    ax.set_title(f"{title}\n(n = {len(dd)} tracts, R² = {m.rsquared:.2f})", fontsize=11)
+    ax.set_title(f"{title}\n(n = {len(dd)} tracts, R² = {m.rsquared:.2f})", fontsize=10)
     ax.set_xlabel("Standardized coefficient (95% CI)")
     ax.grid(axis="x", alpha=0.3)
 
 axes[0].set_yticks(list(ypos.values()))
 axes[0].set_yticklabels([nice[n] for n in ypos.keys()])
-plt.suptitle("What goes with pollution and health across Chicago tracts?", fontsize=14)
+plt.suptitle("What goes with pollution and health across Chicago tracts?", fontsize=13)
 plt.tight_layout()
-plt.savefig("coef_plot.png", dpi=200, bbox_inches="tight")
+plt.savefig("images/coef_plot.png", dpi=200, bbox_inches="tight")
 plt.show()
 ```
 
@@ -603,99 +162,11 @@ In these coefficient plots, we see that %asian and median rent are the most stro
 For Asthma, % Black is by far the most correlated variable, with a strong positive correlation. 
 Finally, heart disease prevelance is positively correlated with % black, but negatively correlated with median income, median rent, and Diesel PM (but this may be due to heart disease's increased occurrence further from downtown).
 
-Let's do a bivariate map with income vs. diesel PM
-
-```{python}
-def bivariate_map(gdf, xcol, ycol, xlabel, ylabel, title, outfile=None):
-    # 3x3 palette columns = x low→high, rows = y low→high
-    palette = {
-        (0, 0): "#e8e8e8", (1, 0): "#ace4e4", (2, 0): "#5ac8c8",
-        (0, 1): "#dfb0d6", (1, 1): "#a5add3", (2, 1): "#5698b9",
-        (0, 2): "#be64ac", (1, 2): "#8c62aa", (2, 2): "#3b4994",
-    }
-
-    g = gdf[[xcol, ycol, "geometry"]].dropna().copy()
-    g["xc"] = pd.qcut(g[xcol], 3, labels=False, duplicates="drop")
-    g["yc"] = pd.qcut(g[ycol], 3, labels=False, duplicates="drop")
-    g["color"] = [palette[(x, y)] for x, y in zip(g["xc"], g["yc"])]
-
-    fig, ax = plt.subplots(figsize=(8, 10))
-    gdf.plot(ax=ax, facecolor="white", edgecolor="#bbbbbb", hatch="///", linewidth=0.2)   # missing data
-    g.plot(ax=ax, color=g["color"], edgecolor="white", linewidth=0.2)
-    ax.set_axis_off()
-    ax.set_title(title, fontsize=14)
-
-    # legend 3x3 grid of colors
-    lax = ax.inset_axes([0.02, 0.02, 0.2, 0.2])
-    grid = np.array([[mcolors_to_rgb for mcolors_to_rgb in
-                      [plt.matplotlib.colors.to_rgb(palette[(x, y)]) for x in range(3)]]
-                     for y in range(3)])
-    lax.imshow(grid, origin="lower")
-    lax.set_xticks([0, 2]); lax.set_xticklabels(["low", "high"], fontsize=8)
-    lax.set_yticks([0, 2]); lax.set_yticklabels(["low", "high"], fontsize=8)
-    lax.set_xlabel(xlabel, fontsize=9); lax.set_ylabel(ylabel, fontsize=9)
-    for s in lax.spines.values():
-        s.set_visible(False)
-
-    if outfile:
-        plt.savefig(outfile, dpi=200, bbox_inches="tight")
-    plt.show()
-
-bivariate_map(
-    reg_gdf,
-    xcol="median_income", ycol="Ambient_diesel_PM",
-    xlabel="Median income", ylabel="Diesel PM",
-    title="Where low income and high diesel exposure overlap",
-    outfile="bivariate_income_diesel.png",
-)
-```
-
-High diesel exposure and high income convene around downtown and the near north side, where buildings are densest and some of the highest traffic volumes exist, and since it's the downtown and wealthier near-north neighborhoods, it makes sense that median income is also higher. In the southeast, we find lower median income but high diesel, i.e., there is high diesel pollution exposure (due to industry and freight corridors), and lower incomes. The teal north and northwest edges of the city are wealthier, less dense residential areas with limited freight or industrial uses.There are two spikes of Diesel PM NW and SW of the city adjacent to O'Hare and Midway Airports -- which makes sense!
-
-Income and Rent maps
-
-```{python}
-# reg_gdf is in EPSG:6454, so reproject for the Esri basemap
-reg_gdf_3857 = reg_gdf.to_crs(epsg=3857)
-
-melted_ses = pd.melt(
-    reg_gdf_3857,
-    id_vars=["GEOID", "geometry"],
-    value_vars=["median_income", "median_rent"],
-    var_name="Column",
-    value_name="Number",
-)
-
-melted_ses = gpd.GeoDataFrame(melted_ses, geometry="geometry", crs=reg_gdf_3857.crs)
-
-# map with dropdown to toggle income / rent
-plot_ses = melted_ses.hvplot(
-    tiles="EsriImagery",
-    c="Number",
-    groupby="Column",
-    alpha=0.7,
-    frame_width=800,
-    frame_height=800,
-    geo=True,
-    crs=3857,
-    cmap="viridis",
-    dynamic=False,
-)
-
-plot_ses.opts(framewise=True)
-plot_ses
-```
+## 5. Controlling for distance to downtown
 
 Since a income, rent, demographics seem correlated with downtown, let's add a control variable: distance to the Loop.
 
 ```{python}
-from shapely.geometry import Point
-import statsmodels.formula.api as smf
-
-# Distance from each tract centroid to the Loop (EPSG:6454 units are feet)
-loop = gpd.GeoSeries([Point(-87.6278, 41.8819)], crs=4326).to_crs(reg_gdf.crs).iloc[0]
-reg_gdf["miles_to_loop"] = reg_gdf.geometry.centroid.distance(loop) / 5280
-
 targets = ["Ambient_diesel_PM",
            "Percentage_individuals_with_asthma",
            "Percentage_individuals_with_heart_disease"]
@@ -715,6 +186,8 @@ for y in targets:
 Adding distance to the loop as a control improved our model! (ADD MORE ANALYSIS EXPLANATION)
 
 Next, we map what demographics don't explain about asthma.
+
+## 6. What demographics don't explain
 
 ```{python}
 y = "Percentage_individuals_with_asthma"
@@ -744,9 +217,8 @@ ax.set_title("Asthma prevalence vs. what demographics predict\n(red = higher tha
              fontsize=13, pad=12)
 
 fig.tight_layout()
-plt.savefig("asthma_residuals.png", dpi=200, bbox_inches="tight")
+plt.savefig("images/asthma_residuals.png", dpi=200, bbox_inches="tight")
 plt.show()
 ```
 
 This map shows the CDC places asthma rate vs. what our model predicts using demographics. A few points near industrial sites and airports show much higher than demographics predict, as well as a highway/freight corridor on the west side of the city.
-
